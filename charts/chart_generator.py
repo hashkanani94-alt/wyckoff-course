@@ -30,10 +30,10 @@ def draw_chart(ticker, df, analysis):
     n = len(df)
     def nearest(s):
         ts = pd.Timestamp(s)
-        return min(range(n), key=lambda i: abs((df.index[i]-ts).days))
+        return min(range(n), key=lambda i: abs((df.index[i]-ts).total_seconds()))
     def bx(s):
-        key = str(pd.Timestamp(s).date())
-        d2i = {str(d.date()): i for i, d in enumerate(df.index)}
+        key = str(pd.Timestamp(s))
+        d2i = {str(d): i for i, d in enumerate(df.index)}
         return d2i.get(key, nearest(s))
 
     # ── Style ─────────────────────────────────────────────────────────────────
