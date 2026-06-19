@@ -77,8 +77,8 @@ def find_sideways_zones(df, min_bars=30, range_pct=0.12):
                     zones.append({
                         "start": i,
                         "end":   end,
-                        "x0":    str(df.index[i].date()),
-                        "x1":    str(df.index[min(end, n-1)].date()),
+                        "x0":    str(df.index[i]),
+                        "x1":    str(df.index[min(end, n-1)]),
                         "high":  float(max(highs[i:end])),
                         "low":   float(min(lows[i:end])),
                         "bars":  end - i,
@@ -94,7 +94,7 @@ def find_sideways_zones(df, min_bars=30, range_pct=0.12):
     for z in zones:
         if merged and z["start"] < merged[-1]["end"] + 10:
             merged[-1]["end"]  = max(merged[-1]["end"],  z["end"])
-            merged[-1]["x1"]   = str(df.index[min(merged[-1]["end"], n-1)].date())
+            merged[-1]["x1"]   = str(df.index[min(merged[-1]["end"], n-1)])
             merged[-1]["high"] = max(merged[-1]["high"], z["high"])
             merged[-1]["low"]  = min(merged[-1]["low"],  z["low"])
             merged[-1]["bars"] = merged[-1]["end"] - merged[-1]["start"]
@@ -231,7 +231,7 @@ def detect_SC_in_zone(df, zone):
         if row["Low"] > zone["low"] * 1.02: continue
         if vol_rank(df, i, 60) < 0.65: continue
         if close_pos(row) < 0.38: continue
-        return {"event":"SC","date":str(date.date()),
+        return {"event":"SC","date":str(date),
                 "price":round(float(row["Low"]),2),
                 "volume":int(row["Volume"]),"bar_index":i}
     return None
@@ -244,7 +244,7 @@ def detect_BC_in_zone(df, zone):
         if row["High"] < zone["high"] * 0.98: continue
         if vol_rank(df, i, 60) < 0.65: continue
         if close_pos(row) > 0.55: continue
-        return {"event":"BC","date":str(date.date()),
+        return {"event":"BC","date":str(date),
                 "price":round(float(row["High"]),2),
                 "volume":int(row["Volume"]),"bar_index":i}
     return None
@@ -256,7 +256,7 @@ def detect_AR_after_SC(df, sc, zone_end):
     if seg.empty: return None
     loc = seg["High"].idxmax(); ai = df.index.get_loc(loc)
     row = df.iloc[ai]
-    return {"event":"AR","date":str(df.index[ai].date()),
+    return {"event":"AR","date":str(df.index[ai]),
             "price":round(float(row["High"]),2),
             "volume":int(row["Volume"]),"bar_index":ai}
 
@@ -267,7 +267,7 @@ def detect_AR_after_BC(df, bc, zone_end):
     if seg.empty: return None
     loc = seg["Low"].idxmin(); ai = df.index.get_loc(loc)
     row = df.iloc[ai]
-    return {"event":"AR","date":str(df.index[ai].date()),
+    return {"event":"AR","date":str(df.index[ai]),
             "price":round(float(row["Low"]),2),
             "volume":int(row["Volume"]),"bar_index":ai}
 
@@ -277,7 +277,7 @@ def detect_Spring(df, sc, ar, zone_end):
     for date, row in df.iloc[ai+5:zone_end].iterrows():
         i = df.index.get_loc(date)
         if row["Low"] < sl and row["Volume"] < sv*1.1 and row["Close"] > sl:
-            return {"event":"Spring","date":str(date.date()),
+            return {"event":"Spring","date":str(date),
                     "price":round(float(row["Low"]),2),
                     "volume":int(row["Volume"]),"bar_index":i}
     return None
@@ -310,7 +310,7 @@ def detect_COB_in_zone(df, zone, bc):
         # Must be after BC
         if i <= bc["bar_index"]: continue
 
-        return {"event":"COB","date":str(date.date()),
+        return {"event":"COB","date":str(date),
                 "price":round(float(row["Low"]),2),
                 "volume":int(row["Volume"]),"bar_index":i}
     return None
@@ -326,7 +326,7 @@ def detect_SOS(df, ar, zone_end):
         if (row["High"] > ah*1.01 and
             avv.iloc[i] > 0 and row["Volume"] > avv.iloc[i]*1.0 and
             close_pos(row) > 0.50):
-            return {"event":"SOS","date":str(date.date()),
+            return {"event":"SOS","date":str(date),
                     "price":round(float(row["High"]),2),
                     "volume":int(row["Volume"]),"bar_index":i}
     return None
@@ -340,7 +340,7 @@ def detect_SOW(df, ar_dist, zone_end):
         if (row["Low"] < al*0.99 and
             avv.iloc[i] > 0 and row["Volume"] > avv.iloc[i]*1.0 and
             close_pos(row) < 0.50):
-            return {"event":"SOW","date":str(date.date()),
+            return {"event":"SOW","date":str(date),
                     "price":round(float(row["Low"]),2),
                     "volume":int(row["Volume"]),"bar_index":i}
     return None
@@ -400,18 +400,18 @@ def analyze_waves(df):
 #  MAIN
 # ══════════════════════════════════════════════════════════════════════════════
 
-def detect_wyckoff_events(df):
+def detect_wyckoff_events(df, min_bars=25, range_pct=0.11, lookback=30):
     events = []
     print("🔍 Wyckoff event detection — full chart scan...")
 
     # ── STEP 1: Find all sideways zones ──────────────────────────────────────
-    zones = find_sideways_zones(df, min_bars=25, range_pct=0.11)
+    zones = find_sideways_zones(df, min_bars=min_bars, range_pct=range_pct)
     print(f"  📦 Sideways zones found: {len(zones)}")
 
     # ── STEP 2: Classify each zone ───────────────────────────────────────────
     classified = []
     for z in zones:
-        z = classify_zone(df, z)
+        z = classify_zone(df, z, lookback=lookback)
         classified.append(z)
         print(f"  🏷️  [{z['type']:18s}] {z['x0']} → {z['x1']}  "
               f"${z['low']:.0f}–${z['high']:.0f}  "
@@ -452,7 +452,7 @@ def detect_wyckoff_events(df):
             mid_i = (s + e) // 2
             events.append({
                 "event":     "ReAcc",
-                "date":      str(df.index[mid_i].date()),
+                "date":      str(df.index[mid_i]),
                 "price":     round(float(df["Close"].iloc[mid_i]), 2),
                 "volume":    int(df["Volume"].iloc[mid_i]),
                 "bar_index": mid_i,
@@ -465,7 +465,7 @@ def detect_wyckoff_events(df):
             mid_i = (s + e) // 2
             events.append({
                 "event":     "ReDist",
-                "date":      str(df.index[mid_i].date()),
+                "date":      str(df.index[mid_i]),
                 "price":     round(float(df["Close"].iloc[mid_i]), 2),
                 "volume":    int(df["Volume"].iloc[mid_i]),
                 "bar_index": mid_i,
